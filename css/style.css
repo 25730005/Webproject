@@ -260,6 +260,9 @@ input[type=checkbox], input[type=radio] { accent-color:var(--accent); }
 .dlg-box { width:min(100%,340px); padding:16px; border:1px solid var(--line2); border-radius:var(--radius); background:var(--card); color:var(--ink); }
 .dlg-box p { margin:8px 0 14px; line-height:1.5; }
 .dlg-actions { display:flex; justify-content:flex-end; gap:8px; }
+.reset-zone { margin:28px 0 8px; padding-top:14px; border-top:1px solid var(--line); text-align:center; }
+.reset-zone .muted { margin:8px 0 0; }
+.button.quiet { min-height:36px; padding:6px 12px; color:var(--muted); background:transparent; font-size:13px; }
 .account .button { flex:none; }
 @media (prefers-reduced-motion: reduce) {
   .cmp-btn.pop, .cmp-bar { animation:none; }

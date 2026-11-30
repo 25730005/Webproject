@@ -225,7 +225,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   // 저장 서버(Firebase) 읽기: 4초 안에 안 오면 포기하고 사고 JSON만으로 동작한다. 실패해도 오류를 던지지 않고 null을 돌려준다.
   const loadCloud = async () => {
-    try { const m = await import(new URL("cloud.js?v=18", APP_SRC).href); const d = await m.load(); if (!cloudOn) return null; cloud = m; return d || {}; }
+    try { const m = await import(new URL("cloud.js?v=19", APP_SRC).href); const d = await m.load(); if (!cloudOn) return null; cloud = m; return d || {}; }
     catch (e) { console.error(e); return null; }
   };
   const withTimeout = (p, ms) => new Promise((res) => { const t = setTimeout(() => { cloudOn = false; res(null); }, ms); p.then((d) => { clearTimeout(t); res(d); }); });
@@ -441,13 +441,25 @@ ${db.services.length ? db.services.map((s, i) => `<article class="service-card">
           location.reload();
         } catch (e) { console.error(e); notify(`로그아웃하지 못했어요 (${(e && e.code) || "unknown"}). 잠시 뒤 다시 시도해 주세요`, 5000); }
       };
+      // 저장 기록 초기화: 이 서비스가 저장한 것(즐겨찾기=localStorage의 leakbase 키, 나머지 4개=DB 문서)만 지운다. localStorage.clear()는 쓰지 않는다.
+      const resetAll = async () => {
+        if (!(await ask("저장 기록을 초기화할까요?", "즐겨찾기·최근 본 사고·비교함·내 서비스·체크리스트를 모두 지워요.<br>구글 계정으로 로그인 중이면 다른 기기의 같은 기록도 지워지고, 되돌릴 수 없어요.", "초기화"))) return;
+        clearTimeout(timer);
+        db.favs = []; db.recent = []; db.cmp = []; db.services = []; db.checks = {};
+        try { localStorage.removeItem(KEY); } catch (e) {}
+        let saved = true;
+        if (cloud) { try { lastSent = ""; await cloud.save({ recent: [], cmp: [], services: [], checks: {} }); lastSent = snap(); } catch (e) { console.error(e); saved = false; } }
+        draw();
+        notify(saved ? "저장 기록을 모두 지웠어요" : "이 화면의 기록은 지웠지만 저장 서버에서는 지우지 못했어요. 잠시 뒤 다시 시도해 주세요", saved ? 2600 : 6000);
+      };
       const draw = () => {
-        v.innerHTML = `${acctHtml()}<div class="chips tabs" role="group" aria-label="내 정보 보기 선택">${TABS.map(([k, l]) => `<button type="button" class="chip${k === tab ? " active" : ""}" data-tab="${k}" aria-pressed="${k === tab}">${l}</button>`).join("")}</div>${panes[tab]()}`;
+        v.innerHTML = `${acctHtml()}<div class="chips tabs" role="group" aria-label="내 정보 보기 선택">${TABS.map(([k, l]) => `<button type="button" class="chip${k === tab ? " active" : ""}" data-tab="${k}" aria-pressed="${k === tab}">${l}</button>`).join("")}</div>${panes[tab]()}<section class="reset-zone"><button type="button" class="button small-button quiet" id="resetall">저장 기록 초기화</button><p class="small muted">즐겨찾기·최근 본 사고·비교함·내 서비스·체크리스트를 모두 지워요.</p></section>`;
         if (tab === "services") $("af").onsubmit = (e) => { e.preventDefault(); addService(e.target.s.value); draw(); };
       };
       v.onclick = (e) => {
         if (e.target.closest("#glogin")) { login(); return; }
         if (e.target.closest("#glogout")) { logout(); return; }
+        if (e.target.closest("#resetall")) { resetAll(); return; }
         const t = e.target.closest("[data-tab]");
         if (t) { if (t.dataset.tab !== tab) { tab = t.dataset.tab; history.replaceState(null, "", location.pathname + location.search + (tab === "services" ? "" : "#" + tab)); draw(); } return; }
         if (e.target.dataset.del !== undefined) { db.services.splice(+e.target.dataset.del, 1); save(); draw(); }
