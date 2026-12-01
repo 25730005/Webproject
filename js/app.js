@@ -22,7 +22,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   try { db.favs = clean(JSON.parse(localStorage.getItem(KEY) || "{}")).favs; } catch (e) {}
   let cloud = null, cloudOn = true, timer = 0, lastSent = "", warnedLs = false, warnedCloud = false;
   const snap = () => JSON.stringify(CLOUD_KEYS.map((k) => db[k]));
-  const cloudFail = () => { if (warnedCloud) return; warnedCloud = true; notify("저장 서버에 연결하지 못했어요. 이번 접속의 최근·비교·내 서비스·체크리스트는 저장되지 않을 수 있어요"); };
+  const cloudFail = () => { if (warnedCloud) return; warnedCloud = true; try { if (sessionStorage.getItem("lb-cloud-warned")) return; sessionStorage.setItem("lb-cloud-warned", "1"); } catch (e) {} notify("저장 서버에 연결하지 못했어요. 이번 접속의 최근·비교·내 서비스·체크리스트는 저장되지 않을 수 있어요"); };
   // 즐겨찾기를 localStorage에 저장한다. 막힌 환경이면 한 번만 안내하고 false를 돌려준다(성공 알림을 띄우지 않기 위해).
   const saveLs = () => { try { localStorage.setItem(KEY, JSON.stringify({ favs: db.favs })); return true; } catch (e) { if (!warnedLs) { warnedLs = true; notify("이 브라우저에서는 저장할 수 없어요. 새로고침하면 사라질 수 있어요"); } return false; } };
   // 바뀐 값이 있으면 DB에 쓴다. DB에 연결되지 않은 접속에서는 쓰지 않고 메모리에만 둔다.
@@ -69,7 +69,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   const addService = (s) => { s = s.trim(); if (s && !db.services.includes(s)) { db.services.push(s); save(); } };
   // 비교함: 목록 카드·상세의 아이콘 버튼과 하단 바가 같은 db.cmp를 본다(최대 3건, 중복 없음)
-  const cmpBtn = (id, extra = "") => { const on = db.cmp.includes(id), t = on ? "비교함에서 빼기" : "비교함에 담기"; return `<button type="button" class="icon-toggle cmp-btn ${extra}" data-cmp="${id}" aria-pressed="${on}" aria-label="${t}" title="${t}">${ICON.compare}</button>`; };
+  const cmpBtn = (id, extra = "") => { const on = db.cmp.includes(id), t = on ? "비교 담김, 누르면 비교함에서 빼요" : "비교 담기"; return `<button type="button" class="act-btn cmp-btn ${extra}" data-cmp="${id}" aria-pressed="${on}" aria-label="${t}" title="${t}">${ICON.compare}<span class="act-label">${on ? "비교 담김" : "비교 담기"}</span></button>`; };
   // 1건 이상 담으면 하단 탭 바로 위에 비교함 바를 보여 준다(목록·상세). 2건 이상이면 "비교하기"가 켜진다.
   const cmpBar = () => {
     if (body.dataset.page !== "list" && body.dataset.page !== "detail") return;
@@ -81,7 +81,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     bar.innerHTML = `<span class="cmp-count">${ICON.compare}<b>비교함 ${n}/3</b>${ready ? "" : "<small>1건 더 담으면 비교할 수 있어요</small>"}</span><button type="button" class="icon-toggle small" id="cmpclear" aria-label="비교함 비우기" title="비교함 비우기">${ICON.close}</button><a class="button primary small-button" id="cmpgo" href="${P("compare.html")}?ids=${db.cmp.map(encodeURIComponent).join(",")}" ${ready ? "" : 'aria-disabled="true"'}>비교하기 ${ICON.next}</a>`;
   };
   const syncCmp = () => {
-    document.querySelectorAll("[data-cmp]").forEach((b) => { const on = db.cmp.includes(b.dataset.cmp), t = on ? "비교함에서 빼기" : "비교함에 담기"; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", t); b.title = t; const c = b.closest(".accident-card"); if (c) c.classList.toggle("in-cmp", on); });
+    document.querySelectorAll("[data-cmp]").forEach((b) => { const on = db.cmp.includes(b.dataset.cmp), t = on ? "비교 담김, 누르면 비교함에서 빼요" : "비교 담기"; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", t); b.title = t; const lb = b.querySelector(".act-label"); if (lb) lb.textContent = on ? "비교 담김" : "비교 담기"; const c = b.closest(".accident-card"); if (c) c.classList.toggle("in-cmp", on); });
     cmpBar();
   };
   document.addEventListener("click", (e) => {
@@ -225,7 +225,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   // 저장 서버(Firebase) 읽기: 4초 안에 안 오면 포기하고 사고 JSON만으로 동작한다. 실패해도 오류를 던지지 않고 null을 돌려준다.
   const loadCloud = async () => {
-    try { const m = await import(new URL("cloud.js?v=19", APP_SRC).href); const d = await m.load(); if (!cloudOn) return null; cloud = m; return d || {}; }
+    try { const m = await import(new URL("cloud.js?v=20", APP_SRC).href); const d = await m.load(); if (!cloudOn) return null; cloud = m; return d || {}; }
     catch (e) { console.error(e); return null; }
   };
   const withTimeout = (p, ms) => new Promise((res) => { const t = setTimeout(() => { cloudOn = false; res(null); }, ms); p.then((d) => { clearTimeout(t); res(d); }); });
@@ -295,7 +295,7 @@ ${rail("최신 사고", neu, true)}${rail("피해 규모가 큰 사고", pop)}`;
 <div class="filter-group"><span class="filter-label">유출 항목</span>${chipRow("leak", ITEMS, "leaked")}</div>
 <div class="filter-group"><span class="filter-label">유형</span>${chipRow("types", TYPES, "types")}</div>
 <div class="filter-group"><button type="button" class="chip" id="mine" aria-pressed="false">내 서비스만</button></div>
-<p class="small muted" id="minehint" hidden>내 서비스를 먼저 등록해 주세요. <a href="${P("my.html")}">내 정보로 이동</a></p></details></form><div id="res"></div>`;
+<p class="small muted" id="minehint" hidden>내 서비스를 먼저 등록해 주세요. <a href="${P("my.html")}">내 정보로 이동</a></p></details></form><p class="small muted cmp-guide">'비교 담기'로 2~3건을 고르면 나란히 볼 수 있어요</p><div id="res"></div>`;
       const conds = () => [
         ...(S.search.trim() ? [["search", `검색어 "${S.search.trim()}"`]] : []),
         ...(S.categories.length ? [["categories", "분야 " + S.categories.join("·")]] : []),
@@ -350,13 +350,14 @@ ${rail("최신 사고", neu, true)}${rail("피해 규모가 큰 사고", pop)}`;
         .map((x) => [x, (x.incidentType === a.incidentType ? 2 : 0) + x.leakedCategories.filter((c) => a.leakedCategories.includes(c)).length])
         .sort((m, n) => n[1] - m[1] || byDate(m[0], n[0])).slice(0, 3).map((x) => x[0]);
       v.innerHTML = `${a.thumbnail ? `<div class="detail-thumb">${thumb(a)}</div>` : ""}<div class="title-row"><h1>${a.title}</h1><button type="button" class="share-btn" id="shareb" aria-label="이 사고 주소 공유하기">${ICON.share}</button></div><div class="row"><span class="chip tag">${a.category}</span>${srcChip(a)}</div>
+<div class="row detail-actions"><button type="button" class="act-btn fav-btn" id="favb">${ICON.star}<span class="act-label"></span></button>${cmpBtn(a.id).replace("<button ", '<button id="cmpb" ')}</div>
 ${overview(a)}
 <section class="panel"><h2>사고 내용</h2><p>${esc(a.summary)}</p></section>
 <section class="panel"><h2>출처</h2>${isDummy(a) ? '<p class="small">이 사고는 실습용 가상(더미) 데이터로, 실제 사건이 아니라서 출처가 없어요.</p>' : ""}${a.sources.map((x) => `<p class="small"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.org)}</a> · ${esc(x.type)}${x.checkedAt ? " · 열람 " + x.checkedAt : ""}</p>`).join("")}<p class="notice">분야·유출 항목 분류와 요약은 팀 검토 전 초안입니다.</p></section>
-<section class="panel"><h2>대응 체크리스트</h2>${checkList(a)}<p class="small help-link">피해가 의심되면 <a href="${P("help.html")}">신고·상담처</a>를 확인해 보세요.</p></section>
+<section class="panel"><h2>대응 체크리스트</h2><p class="small muted">이 사고의 피해를 줄이기 위해 할 일이에요. 체크한 내용은 저장돼요. 관심 저장을 누르면 조치 현황에서 모아볼 수 있어요.</p>${checkList(a)}<div class="row"><a class="button small-button" href="${P("checklist.html")}">조치 현황 보기</a></div><p class="small help-link">피해가 의심되면 <a href="${P("help.html")}">신고·상담처</a>를 확인해 보세요.</p></section>
 ${sim.length ? `<section class="panel"><h2>비슷한 사고</h2><p class="small muted">같은 분야에서 유형·유출 항목이 비슷한 사고예요.</p><div class="similar">${sim.map((x) => card(x, "mini")).join("")}</div></section>` : ""}
-<div class="row detail-actions"><button type="button" class="icon-toggle fav-btn" id="favb">${ICON.star}</button>${cmpBtn(a.id).replace("<button ", '<button id="cmpb" ')}<a class="button" href="${P("checklist.html")}">체크리스트 모아보기</a></div>`;
-      const label = () => { const on = fav(), t = on ? "관심 해제" : "관심 저장"; const f = $("favb"); f.setAttribute("aria-pressed", on); f.setAttribute("aria-label", t); f.title = t; }; label();
+`;
+      const label = () => { const on = fav(), t = on ? "저장됨, 누르면 관심 저장을 해제해요" : "관심 저장"; const f = $("favb"); f.setAttribute("aria-pressed", on); f.setAttribute("aria-label", t); f.title = t; f.querySelector(".act-label").textContent = on ? "저장됨" : "관심 저장"; }; label();
       $("favb").onclick = () => { const on = !fav(); db.favs = on ? [a.id, ...db.favs] : db.favs.filter((i) => i !== a.id); const ok = save(); label(); if (ok) notify(on ? "관심 사고에 저장했어요" : "관심 저장을 해제했어요"); };
       cmpBar(); // 비교함 담기는 위의 공통 클릭 처리와 하단 바가 맡는다
       // 공유: id만 담은 주소를 보냄(휴대폰은 공유 창, 아니면 주소 복사). 출발 화면 같은 탐색 맥락은 빼고 공유
@@ -392,7 +393,7 @@ ${db.services.length ? db.services.map((s, i) => `<article class="service-card">
 <section class="panel"><h2>사고 연표</h2>${tl.length ? `<div class="timeline">${tl.map((a) => `<div class="timeline-item"><div class="muted">${a.dateText}</div><a href="${P("detail.html")}?id=${a.id}">${a.title}</a></div>`).join("")}</div>` : '<p class="muted">등록한 서비스와 관련된 사고가 없습니다.</p>'}</section>
 <p class="notice">관련 사고가 없다고 해서 안전하다는 뜻은 아닙니다.</p>`;
         },
-        favorites: () => listOf(db.favs, "관심 사고") + `<a class="button primary full" href="${P("checklist.html")}">체크리스트 모아보기</a>`,
+        favorites: () => listOf(db.favs, "관심 사고") + `<a class="button primary full" href="${P("checklist.html")}">조치 현황 보기</a>`,
         recent: () => listOf(db.recent, "최근 본 사고")
       };
       // 계정 카드: 익명이면 구글 로그인, 로그인 상태면 로그아웃. 로그인 계정이 바뀌면 새로고침해서 그 계정의 기록을 다시 읽는다.
@@ -488,7 +489,7 @@ ${C.map(([n, d, tel, url, desc]) => `<article class="panel contact"><div class="
       const L = db.favs.map(find).filter(Boolean);
       if (!L.length) { v.innerHTML = empty("관심 사고를 저장하면 조치 현황을 모아볼 수 있어요.", `<a class="button small-button" href="${P("list.html")}">사고 둘러보기</a>`); return; }
       const done = L.filter((a) => prog(a) === a.actions.length).length;
-      v.innerHTML = `<section class="panel soft"><h2>전체 진행</h2><strong>${L.length}건 중 ${done}건 완료</strong></section>${L.map((a) => `<section class="panel"><div class="panel-title"><strong>${a.title}</strong><span class="chip">${prog(a)}/${a.actions.length}</span></div>${checkList(a)}<a class="button small-button" href="${P("detail.html")}?id=${a.id}">상세 보기</a></section>`).join("")}<p class="notice">모든 항목을 완료해도 안전하다는 뜻은 아닙니다.</p>`;
+      v.innerHTML = `<p class="small muted">관심 저장한 사고의 할 일을 모아 보는 곳이에요.</p><section class="panel soft"><h2>전체 진행</h2><strong>${L.length}건 중 ${done}건 완료</strong></section>${L.map((a) => `<section class="panel"><div class="panel-title"><strong>${a.title}</strong><span class="chip">${prog(a)}/${a.actions.length}</span></div>${checkList(a)}<a class="button small-button" href="${P("detail.html")}?id=${a.id}">상세 보기</a></section>`).join("")}<p class="notice">모든 항목을 완료해도 안전하다는 뜻은 아닙니다.</p>`;
       v.onchange = (e) => { if (e.target.dataset.i) { toggleCheck(e.target.dataset.id, +e.target.dataset.i, e.target.checked); pages.checklist(); } };
     }
   };
