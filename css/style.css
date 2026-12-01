@@ -277,3 +277,22 @@ input[type=checkbox], input[type=radio] { accent-color:var(--accent); }
 .act-btn[aria-pressed=true] { color:var(--on-dark); background:var(--accent); border-color:var(--accent); }
 .detail-actions { margin:10px 0 2px; }
 .cmp-guide { margin:8px 0 0; }
+
+/* v22: 사고 상세 "관련 뉴스"와 목록 카드 "뉴스 N건" (뉴스용 규칙만 추가) */
+.news-panel { border-color:rgba(251,96,205,.45); background:linear-gradient(180deg,rgba(251,96,205,.05),var(--card) 70px); }
+.news-panel h2 { display:flex; align-items:center; gap:8px; }
+.news-count { font-size:11px; font-weight:700; color:var(--primary); border:1px solid rgba(251,96,205,.55); border-radius:999px; padding:0 8px; line-height:18px; }
+.tl { list-style:none; margin:10px 0 0; padding:0 0 0 18px; border-left:2px solid var(--line2); }
+.tl li { position:relative; padding:0 0 14px 6px; }
+.tl li:last-child { padding-bottom:2px; }
+.tl li::before { content:""; position:absolute; left:-25px; top:5px; width:10px; height:10px; border-radius:50%; background:var(--card); border:2px solid var(--line2); }
+.tl li.first::before { background:var(--accent); border-color:var(--accent); }
+.tl li[hidden] { display:none; }
+.tl a { display:block; text-decoration:none; }
+.tl .t { font-weight:600; line-height:1.4; color:var(--ink); }
+.tl .m { display:block; margin-top:2px; font-size:12px; color:var(--muted); }
+.tl .kind { display:inline-block; margin-right:6px; padding:0 7px; border:1px solid var(--line2); border-radius:999px; font-size:11px; font-weight:600; color:var(--chip-ink); }
+.tl .kind.init { border-color:var(--accent); color:var(--accent); }
+.more-btn { margin:8px 0 0 24px; padding:5px 14px; border:1px solid var(--line2); border-radius:999px; background:none; color:var(--accent); font-size:13px; cursor:pointer; }
+.news-hint { margin:10px 0 0; }
+.card-meta .news-n { font-weight:700; color:var(--accent); }

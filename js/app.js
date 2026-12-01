@@ -65,7 +65,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const card = (a, mode) => {
     const href = P("detail.html") + "?id=" + a.id;
     if (mode === "mini") return `<a class="mini-card" href="${href}"><span>${srcChip(a)} <span class="chip tag">${a.category}</span></span><strong>${a.title}</strong><span class="muted">${a.dateText} · ${a.countShort}</span></a>`;
-    return `<article class="accident-card has-thumb${db.cmp.includes(a.id) ? " in-cmp" : ""}"><a class="card-thumb" href="${href}" tabindex="-1">${thumb(a)}</a><div class="card-body"><div class="row between"><span class="chip tag">${a.category}</span>${mode === "list" ? cmpBtn(a.id, "small") : ""}</div><a class="card-title" href="${href}">${a.title}</a><div class="card-meta"><span>${esc(a.company)}</span><span>${a.dateText}</span><span>${a.countShort}</span><span>${a.leakedCategories.join("·") || "유출 항목 정보 없음"}</span></div></div></article>`;
+    return `<article class="accident-card has-thumb${db.cmp.includes(a.id) ? " in-cmp" : ""}"><a class="card-thumb" href="${href}" tabindex="-1">${thumb(a)}</a><div class="card-body"><div class="row between"><span class="chip tag">${a.category}</span>${mode === "list" ? cmpBtn(a.id, "small") : ""}</div><a class="card-title" href="${href}">${a.title}</a><div class="card-meta"><span>${esc(a.company)}</span><span>${a.dateText}</span><span>${a.countShort}</span><span>${a.leakedCategories.join("·") || "유출 항목 정보 없음"}</span>${newsOf(a.id).length ? `<span class="news-n">뉴스 ${newsOf(a.id).length}건</span>` : ""}</div></div></article>`;
   };
   const addService = (s) => { s = s.trim(); if (s && !db.services.includes(s)) { db.services.push(s); save(); } };
   // 비교함: 목록 카드·상세의 아이콘 버튼과 하단 바가 같은 db.cmp를 본다(최대 3건, 중복 없음)
@@ -102,6 +102,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // ── 데이터 불러오기·점검 (7주차) ──
   const DATA_URL = base + "data/accidents.json";
+  // v22: 사고별 관련 뉴스(수기로 모은 기사 링크). 못 불러와도 목록·상세는 그대로 동작하고 뉴스 표시만 숨긴다.
+  const NEWS_URL = base + "data/news.json?v=22";
+  let NEWS = {};
+  const newsOf = (id) => (Array.isArray(NEWS[id]) ? NEWS[id].filter((n) => n && n.title && /^https?:\/\//i.test(n.url)) : []);
+  const newsPanel = (a) => {
+    const L = newsOf(a.id); if (!L.length) return "";
+    const li = L.map((n, i) => `<li class="${i === 0 ? "first" : ""}${i >= 2 ? " news-extra" : ""}"${i >= 2 ? " hidden" : ""}><a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer"><span class="kind${n.kind === "초기" ? " init" : ""}">${esc(n.kind || "후속")}</span><span class="t">${esc(n.title)}</span><span class="m">${esc(n.press || "")}${n.date ? " · " + esc(n.date) : ""} ↗</span></a></li>`).join("");
+    return `<section class="panel news-panel"><h2>관련 뉴스 <span class="news-count">${L.length}</span></h2><p class="small muted">출처는 이 기록의 근거이고, 관련 뉴스는 사고 이후의 후속 보도예요.</p><ul class="tl">${li}</ul>${L.length > 2 ? `<button type="button" class="more-btn" id="newsmore">기사 ${L.length - 2}건 더 보기</button>` : ""}<p class="small muted news-hint">링크가 열리지 않으면 제목으로 검색해 보세요.</p></section>`;
+  };
   const CATEGORY = ["통신", "금융", "쇼핑·유통", "여행·숙박", "플랫폼·커뮤니티", "게임·레저", "공공", "교육·콘텐츠", "기타"];
   const REQUIRED = ["id", "title", "company", "category", "incidentType", "summary"];
   const ALLOWED = { category: CATEGORY, incidentType: ["해킹", "업무 과실", "시스템 오류", "내부자 유출", "기타"] };
@@ -225,7 +234,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   // 저장 서버(Firebase) 읽기: 4초 안에 안 오면 포기하고 사고 JSON만으로 동작한다. 실패해도 오류를 던지지 않고 null을 돌려준다.
   const loadCloud = async () => {
-    try { const m = await import(new URL("cloud.js?v=21", APP_SRC).href); const d = await m.load(); if (!cloudOn) return null; cloud = m; return d || {}; }
+    try { const m = await import(new URL("cloud.js?v=22", APP_SRC).href); const d = await m.load(); if (!cloudOn) return null; cloud = m; return d || {}; }
     catch (e) { console.error(e); return null; }
   };
   const withTimeout = (p, ms) => new Promise((res) => { const t = setTimeout(() => { cloudOn = false; res(null); }, ms); p.then((d) => { clearTimeout(t); res(d); }); });
@@ -233,8 +242,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const boot = async () => {
     v.innerHTML = '<p class="muted">불러오는 중…</p>';
     const cp = cloudP || (cloudP = withTimeout(loadCloud(), 4000)); // 사고 JSON과 DB를 동시에 읽는다
+    const np = fetch(NEWS_URL).then((r) => (r.ok ? r.json() : null)).catch(() => null); // 관련 뉴스는 실패해도 조용히 건너뛴다
     try { const res = await fetch(DATA_URL); if (!res.ok) throw new Error("HTTP " + res.status); ACCIDENTS = checkData(await res.json(), DATA_URL).map(adapt); }
     catch (err) { console.error(err); v.innerHTML = empty("사고 정보를 불러오지 못했습니다.", '<button class="button small-button" id="retry">다시 시도</button>'); $("retry").onclick = boot; return; }
+    const nj = await np; if (nj && typeof nj === "object" && !Array.isArray(nj)) NEWS = nj;
     const data = await cp;
     if (data) { const c = clean(data); CLOUD_KEYS.forEach((k) => { db[k] = c[k]; }); lastSent = snap(); }
     else cloudFail();
@@ -354,11 +365,13 @@ ${rail("최신 사고", neu, true)}${rail("피해 규모가 큰 사고", pop)}`;
 ${overview(a)}
 <section class="panel"><h2>사고 내용</h2><p>${esc(a.summary)}</p></section>
 <section class="panel"><h2>출처</h2>${isDummy(a) ? '<p class="small">이 사고는 실습용 가상(더미) 데이터로, 실제 사건이 아니라서 출처가 없어요.</p>' : ""}${a.sources.map((x) => `<p class="small"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.org)}</a> · ${esc(x.type)}${x.checkedAt ? " · 열람 " + x.checkedAt : ""}</p>`).join("")}<p class="notice">분야·유출 항목 분류와 요약은 팀 검토 전 초안입니다.</p></section>
+${newsPanel(a)}
 <section class="panel"><h2>대응 체크리스트</h2><p class="small muted">이 사고의 피해를 줄이기 위해 할 일이에요. 체크한 내용은 저장돼요. 관심을 눌러 저장하면 조치 현황에서 모아볼 수 있어요.</p>${checkList(a)}<div class="row"><a class="button small-button" href="${P("checklist.html")}">조치 현황 보기</a></div><p class="small help-link">피해가 의심되면 <a href="${P("help.html")}">신고·상담처</a>를 확인해 보세요.</p></section>
 ${sim.length ? `<section class="panel"><h2>비슷한 사고</h2><p class="small muted">같은 분야에서 유형·유출 항목이 비슷한 사고예요.</p><div class="similar">${sim.map((x) => card(x, "mini")).join("")}</div></section>` : ""}
 `;
       const label = () => { const on = fav(), t = on ? "저장됨, 누르면 관심 저장을 해제해요" : "관심 저장"; const f = $("favb"); f.setAttribute("aria-pressed", on); f.setAttribute("aria-label", t); f.title = t; }; label();
       $("favb").onclick = () => { const on = !fav(); db.favs = on ? [a.id, ...db.favs] : db.favs.filter((i) => i !== a.id); const ok = save(); label(); if (ok) notify(on ? "관심 사고에 저장했어요" : "관심 저장을 해제했어요"); };
+      const nm = $("newsmore"); if (nm) nm.onclick = () => { v.querySelectorAll(".news-extra").forEach((e) => { e.hidden = false; }); nm.remove(); };
       cmpBar(); // 비교함 담기는 위의 공통 클릭 처리와 하단 바가 맡는다
       // 공유: id만 담은 주소를 보냄(휴대폰은 공유 창, 아니면 주소 복사). 출발 화면 같은 탐색 맥락은 빼고 공유
       $("shareb").onclick = async () => {
