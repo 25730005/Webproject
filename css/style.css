@@ -271,9 +271,8 @@ input[type=checkbox], input[type=radio] { accent-color:var(--accent); }
 }
 
 /* v20: 글자가 있는 담기·저장 버튼 */
-.act-btn { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px 0 10px; border:1px solid var(--line2); border-radius:999px; background:var(--card); color:var(--ink); font:inherit; font-size:13px; cursor:pointer; }
-.act-btn .ic { width:18px; height:18px; }
-.act-btn.small { min-height:34px; padding:0 11px 0 8px; font-size:12px; }
+.act-btn { flex:none; display:inline-flex; align-items:center; gap:5px; min-height:34px; padding:0 11px 0 8px; border:1px solid var(--line2); border-radius:999px; background:var(--card); color:var(--ink); font:inherit; font-size:12px; cursor:pointer; }
+.act-btn .ic { width:16px; height:16px; }
 .act-btn:hover { background:var(--soft); }
 .act-btn[aria-pressed=true] { color:var(--on-dark); background:var(--accent); border-color:var(--accent); }
 .detail-actions { margin:10px 0 2px; }
