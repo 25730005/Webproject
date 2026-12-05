@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ── 데이터 불러오기·점검 (7주차) ──
   const DATA_URL = base + "data/accidents.json";
   // v22: 사고별 관련 뉴스(수기로 모은 기사 링크). 못 불러와도 목록·상세는 그대로 동작하고 뉴스 표시만 숨긴다.
-  const NEWS_URL = base + "data/news.json?v=22";
+  const NEWS_URL = base + "data/news.json?v=23";
   let NEWS = {};
   const newsOf = (id) => (Array.isArray(NEWS[id]) ? NEWS[id].filter((n) => n && n.title && /^https?:\/\//i.test(n.url)) : []);
   const newsPanel = (a) => {
@@ -234,7 +234,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   // 저장 서버(Firebase) 읽기: 4초 안에 안 오면 포기하고 사고 JSON만으로 동작한다. 실패해도 오류를 던지지 않고 null을 돌려준다.
   const loadCloud = async () => {
-    try { const m = await import(new URL("cloud.js?v=22", APP_SRC).href); const d = await m.load(); if (!cloudOn) return null; cloud = m; return d || {}; }
+    try { const m = await import(new URL("cloud.js?v=23", APP_SRC).href); const d = await m.load(); if (!cloudOn) return null; cloud = m; return d || {}; }
     catch (e) { console.error(e); return null; }
   };
   const withTimeout = (p, ms) => new Promise((res) => { const t = setTimeout(() => { cloudOn = false; res(null); }, ms); p.then((d) => { clearTimeout(t); res(d); }); });
